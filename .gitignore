@@ -1,28 +1,11 @@
-# Umgebungsvariablen
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
 .env
 .env.*
 !.env.example
-
-# Persönliche Claude Code Einstellungen
-.claude/settings.local.json
-
-# Node
-node_modules/
-.next/
-dist/
-.turbo/
-
-# PHP
-vendor/
-storage/logs/
-bootstrap/cache/
-
-# OS
 .DS_Store
-Thumbs.db
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
+output/

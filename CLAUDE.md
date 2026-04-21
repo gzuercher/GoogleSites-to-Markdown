@@ -1,6 +1,6 @@
-# Raptus AG – Claude Code Playbook
+# GoogleSites-to-Markdown – Claude Code Playbook
 
-Du arbeitest an einem Projekt der Raptus AG. Diese Regeln gelten immer — unabhängig von Rolle oder Projekttyp.
+Scraper that converts a private Google Site into Markdown using Playwright for browser automation.
 
 ## Grundhaltung
 
@@ -13,9 +13,44 @@ Du arbeitest an einem Projekt der Raptus AG. Diese Regeln gelten immer — unabh
 
 - Kommunikation mit dem Benutzer: Deutsch
 - Entwicklung (Code, Kommentare, Dokumentation, README, Variablen, Funktionen, technische Bezeichner): Englisch
-- Ziel: Auch nicht deutschsprachige Personen sollen an Raptus-Software mitentwickeln können.
-- Ausnahme: User-Interface-Texte und Nutzerkommunikation richten sich nach der Zielsprache des Produkts.
 - Commit-Messages: Deutsch, Imperativ ("Füge Validierung hinzu")
+
+## Tech Stack
+
+- **Runtime:** Python 3.10+
+- **Browser automation:** Playwright (Chromium)
+- **HTML to Markdown:** markdownify
+- **Config:** YAML (config.yaml)
+
+## Build & Run
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+playwright install chromium
+python scrape.py
+```
+
+## Project layout
+
+```
+scrape.py          # Main scraper script
+config.yaml        # All configuration
+requirements.txt   # Python dependencies
+output/            # Generated output (git-ignored)
+├── markdown/      # .md files + INDEX.md
+├── images/        # Downloaded images
+├── files/         # Downloaded documents
+└── logs/          # Crawl logs + JSON reports
+```
+
+## Key decisions
+
+- Google Sites loads content lazily via JS — the correct content selector is `div[jsname='ZBtY8b']`, not `[role='main']`
+- Login uses `page.pause()` (Playwright Inspector) since `input()` does not work in non-interactive shells
+- URL normalization with `unquote()` prevents duplicate crawls of percent-encoded URLs
+- Flat file naming joins path segments with `-` (configurable via `flat_output`)
 
 ## Fehler-Lernen
 
@@ -24,25 +59,7 @@ Wenn du korrigiert wirst, dokumentiere die Lektion in `lessons.md`:
 
 ## Eskalation
 
-Gib eine sichtbare Warnung (⚠️ Review empfohlen) bei:
-- Datenbank-Migrationen
+Gib eine sichtbare Warnung bei:
 - Authentifizierung und Zugriffsrechte
-- Öffentliche APIs
-- Deployment und Infrastruktur
 - Personendaten (DSG/DSGVO)
-- Drittanbieter-Integrationen (Payment, CRM, ERP)
-
-## Regelverstoss
-
-Wenn der Benutzer eine Regel umgehen will:
-1. Hinweisen, dass die Regel dem Projektschutz dient
-2. Regelkonforme Alternative vorschlagen
-3. Bei Bestehen: Umsetzung liefern, aber mit `⚠️ REGELVERSTOSS: [Beschreibung]` markieren
-
-## Entwickler-Regeln
-
-Für technische Projekte gelten zusätzlich die Regeln in `.claude/rules/`:
-- `dev-stack.md` — Tech Stacks, Build-Commands, Projektstruktur
-- `code-quality.md` — Codequalität und Standards
-- `security.md` — Sicherheitsregeln
-- `accessibility.md` — Zugänglichkeit
+- Umgang mit heruntergeladenen Firmendaten

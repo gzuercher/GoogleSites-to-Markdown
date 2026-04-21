@@ -1,148 +1,86 @@
-# Raptus Claude Playbook
+# GoogleSites-to-Markdown
 
-Claude Code Konfiguration und Team-Richtlinien der [Raptus AG](https://raptus.ch).
+Scrape a private Google Site into clean Markdown files, including images and linked documents.
 
-Dieses Repo ist die gemeinsame Grundlage für die Zusammenarbeit mit Claude Code — für alle Rollen und Projekte. Es kann als **Template** für neue Projekte oder als **Referenz** für bestehende Projekte verwendet werden.
+## How it works
 
----
+```
+┌──────────────┐      ┌──────────────┐      ┌─────────────────────────┐
+│  Google Site  │ ───► │  Playwright   │ ───► │  output/                │
+│  (private)    │      │  (Chromium)   │      │  ├── markdown/  (.md)   │
+│               │      │  manual login │      │  ├── images/            │
+└──────────────┘      └──────────────┘      │  ├── files/    (PDF…)   │
+                                             │  └── logs/     (.json)  │
+                                             └─────────────────────────┘
+```
 
-## Erste Schritte
+1. Opens a Chromium browser and redirects to Google login
+2. You log in manually (supports 2FA)
+3. The script crawls all pages (BFS) within the site
+4. Each page is saved as Markdown with parent navigation links
+5. Images and linked files (PDF, DOCX, etc.) are downloaded locally
 
-### Voraussetzungen
-
-1. [Claude Code installieren](https://docs.anthropic.com/de/docs/claude-code) (`npm install -g @anthropic/claude-code`)
-2. Dieses Repo als Template für ein neues Projekt verwenden oder in ein bestehendes Projekt kopieren
-
-### Als Template für ein neues Projekt
-
-1. Auf GitHub: "Use this template" → "Create a new repository"
-2. Repo klonen: `git clone git@github.com:Raptus/<neues-projekt>.git`
-3. `claude` im Projektverzeichnis starten
-
-### In ein bestehendes Projekt importieren
+## Quick Start
 
 ```bash
-cp -r /pfad/zu/raptus-claude-playbook/.claude/ ./.claude/
-cp /pfad/zu/raptus-claude-playbook/CLAUDE.md ./CLAUDE.md
-cp /pfad/zu/raptus-claude-playbook/lessons.md ./lessons.md
+python3 -m venv .venv
+source .venv/bin/activate      # bash/zsh
+# source .venv/bin/activate.fish  # fish
+pip install -r requirements.txt
+playwright install chromium
 ```
 
----
+Edit `config.yaml` to set your site URL, then:
 
-## Für alle — auch ohne Programmierkenntnisse
-
-Claude Code ist ein KI-Assistent im Terminal. Du schreibst auf Deutsch, was du brauchst — Claude erledigt es.
-
-### Was Claude tun kann
-
-- Dateien erstellen, bearbeiten und erklären
-- Fragen zum Projekt beantworten
-- Texte, Dokumentationen oder Strukturen vorschlagen
-- Bei Entwicklungsprojekten: Code schreiben, testen, reviewen
-
-### Was Claude NICHT selbstständig tut
-
-Diese Aktionen erfordern immer deine explizite Bestätigung:
-
-- Dateien löschen
-- Code auf einen Server pushen (deployen)
-- Passwörter oder Zugangsdaten speichern
-- Irreversible Änderungen an Datenbanken
-
-### Wenn Claude unsicher ist
-
-Claude sagt es. Antworte mit mehr Kontext oder hol eine Person mit der nötigen Fachkenntnis dazu.
-
-### Warnhinweise ernst nehmen
-
-Wenn Claude `⚠️ Review empfohlen` schreibt, bitte jemanden mit dem nötigen Fachwissen drüberzuschauen — bevor du weitermachst.
-
----
-
-## Struktur
-
-```
-├── CLAUDE.md                  # Kern-Regeln (jede Session, alle Rollen)
-├── .claude/
-│   ├── settings.json          # Berechtigungen & Hooks (Team-shared)
-│   ├── settings.local.json    # Persönliche Overrides (git-ignored)
-│   ├── rules/
-│   │   ├── dev-stack.md       # Tech Stacks und Build-Commands
-│   │   ├── security.md        # Sicherheitsprüfungen
-│   │   ├── code-quality.md    # Qualitätsregeln
-│   │   └── accessibility.md   # Zugänglichkeit
-│   ├── commands/
-│   │   ├── commit-push-pr.md  # /commit-push-pr
-│   │   ├── review.md          # /review
-│   │   └── build-and-test.md  # /build-and-test
-│   ├── agents/
-│   │   ├── code-reviewer.md   # Review-Spezialist
-│   │   └── verify-app.md      # QA-Verifikation
-│   └── hooks/
-│       └── post-edit.sh       # Auto-Formatting nach Edits
-├── .mcp.json                  # MCP-Server (GitHub, erweiterbar)
-├── lessons.md                 # Fehler-Lern-Dokument
-└── CONTRIBUTING.md            # Wie man beiträgt
+```bash
+python scrape.py
 ```
 
----
+## Configuration
 
-## Verfügbare Commands (für Entwickler)
+All settings are in `config.yaml`:
 
-| Command | Beschreibung |
-|---|---|
-| `/commit-push-pr` | Änderungen committen, pushen, PR erstellen |
-| `/review` | Code Review des aktuellen Branches |
-| `/build-and-test` | Build und Tests laufen lassen, Fehler beheben |
+| Setting | Description | Default |
+|---|---|---|
+| `site_url` | URL of the Google Site | *(required)* |
+| `output_dir` | Root output directory | `output` |
+| `download_images` | Save images locally | `true` |
+| `download_files` | Save linked files (PDF, DOCX…) | `true` |
+| `max_depth` | Crawl depth (`-1` = unlimited) | `-1` |
+| `request_delay` | Seconds between requests | `1.5` |
+| `flat_output` | Flat file naming (`regeln-sicherheit-passwoerter.md`) | `true` |
+| `file_naming` | `"path"` or `"title"` | `"path"` |
+| `include_metadata` | YAML frontmatter in Markdown | `false` |
 
-## Verfügbare Agents (für Entwickler)
+## Output structure
 
-| Agent | Beschreibung |
-|---|---|
-| `code-reviewer` | Gründliches Review mit Sicherheits- und Qualitätsfokus |
-| `verify-app` | Verifikation nach grösseren Änderungen |
-
----
-
-## Anpassung
-
-### Persönliche Einstellungen
-
-Erstelle `.claude/settings.local.json` (git-ignored) für persönliche Overrides:
-
-```json
-{
-  "permissions": {
-    "allow": [
-      "Bash(docker *)"
-    ]
-  }
-}
+```
+output/
+├── markdown/          # All .md files + INDEX.md
+│   ├── INDEX.md       # Overview grouped by section
+│   ├── index.md       # Homepage
+│   ├── regeln-sicherheit-passwoerter.md
+│   └── …
+├── images/            # Downloaded images
+├── files/             # Downloaded documents (PDF, DOCX, XLSX…)
+└── logs/              # Crawl logs and JSON reports
+    ├── crawl_20260420_160209.log
+    └── report_20260420_161104.json
 ```
 
-### Neue Rules hinzufügen
+## Login flow
 
-Erstelle eine `.md`-Datei in `.claude/rules/` mit optionalem Frontmatter:
+The script uses Playwright Inspector for the login step:
 
-```markdown
----
-description: Kurze Beschreibung
-globs: "*.ts,*.tsx"
----
-# Regelname
-- Regel 1
-```
+1. A browser window and the Playwright Inspector open
+2. Log in to Google in the browser (2FA supported)
+3. Click the green **Resume** button in the Inspector
+4. To cancel, close the browser window
 
----
+## Scope
 
-## Beitragen
+The crawler stays strictly within the configured Google Site. External links are preserved in Markdown but not followed or downloaded.
 
-Siehe [CONTRIBUTING.md](CONTRIBUTING.md).
+## License
 
-## Team
-
-Gepflegt vom Entwicklungsteam der Raptus AG, Lyss.
-
-## Lizenz
-
-MIT
+[MIT](LICENSE) — Raptus AG

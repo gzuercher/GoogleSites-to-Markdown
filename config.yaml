@@ -1,0 +1,56 @@
+# Google Sites to Markdown - Configuration
+# ==========================================
+
+# URL of the Google Site to scrape
+site_url: "https://sites.google.com/your-domain.com/your-site/"
+
+# Output directory (root for all subdirectories)
+output_dir: "output"
+
+# Subdirectories within output_dir
+dirs:
+  markdown: "markdown"   # Markdown files
+  images: "images"       # Downloaded images
+  files: "files"         # Downloaded files (PDFs, docs, etc.)
+  logs: "logs"           # Crawl logs and reports
+
+# Download images and save locally
+download_images: true
+
+# Download linked files (PDFs, documents, spreadsheets, etc.)
+download_files: true
+
+# Maximum depth for crawling (0 = only the start page, -1 = unlimited)
+max_depth: -1
+
+# Wait time in seconds after login before crawling starts
+login_wait_timeout: 300
+
+# Delay between page requests in seconds (be gentle)
+request_delay: 1.5
+
+# Browser settings
+browser:
+  headless: false  # Must be false for manual login
+  slow_mo: 100     # Milliseconds between actions (helps stability)
+
+# Content selectors (CSS selectors for Google Sites content areas)
+# These work for "new" Google Sites (sites.google.com)
+selectors:
+  # Main content area (contains all <section> elements with page content)
+  content: "div[jsname='ZBtY8b']"
+  # Navigation/page list
+  navigation: "nav[aria-label]"
+  # Page title
+  title: "h1"
+
+# File naming
+# Options: "title" (use page title), "path" (use URL path)
+file_naming: "path"
+
+# Flat output: all files in one directory, path segments joined with '-'
+# e.g. regeln/auftraege/offerten -> regeln-auftraege-offerten.md
+flat_output: true
+
+# Include metadata header (title/source) in Markdown files
+include_metadata: false
