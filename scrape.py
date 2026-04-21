@@ -69,8 +69,19 @@ def setup_logging(log_dir: Path) -> logging.Logger:
 
 
 def load_config(config_path: str) -> dict:
-    with open(config_path) as f:
-        return yaml.safe_load(f)
+    try:
+        with open(config_path) as f:
+            config = yaml.safe_load(f)
+    except FileNotFoundError:
+        raise SystemExit(f"Config file not found: {config_path}")
+
+    required = ['site_url', 'output_dir', 'dirs', 'selectors', 'browser', 'max_depth',
+                'file_naming', 'request_delay', 'login_wait_timeout']
+    missing = [k for k in required if k not in config]
+    if missing:
+        raise SystemExit(f"Config missing required keys: {', '.join(missing)}")
+
+    return config
 
 
 def sanitize_filename(name: str) -> str:
@@ -78,7 +89,7 @@ def sanitize_filename(name: str) -> str:
     name = unquote(name)  # Decode %C3%B6 -> ö etc.
     name = re.sub(r'[^\w\s-]', '', name)
     name = re.sub(r'[\s]+', '-', name.strip())
-    return name.lower() or "index"
+    return name.lower() or "untitled"
 
 
 def url_to_filepath(url: str, site_url: str, flat: bool = True) -> str:
@@ -226,8 +237,9 @@ def download_image(page, img_url: str, images_dir: Path, logger: logging.Logger)
         filename = f"{name_hash}{ext}"
 
         filepath = images_dir / filename
-        filepath.write_bytes(response.body())
-        logger.debug(f"  Image saved: {filename} ({len(response.body())} bytes)")
+        body = response.body()
+        filepath.write_bytes(body)
+        logger.debug(f"  Image saved: {filename} ({len(body)} bytes)")
         return filename
 
     except Exception as e:
@@ -248,6 +260,12 @@ def download_file(page, file_url: str, files_dir: Path, logger: logging.Logger) 
         response = page.request.get(download_url)
         if response.status != 200:
             logger.warning(f"  File HTTP {response.status}: {file_url}")
+            return None
+
+        # Google Drive returns an HTML warning page for large files
+        content_type = response.headers.get('content-type', '')
+        if 'text/html' in content_type and gdrive_match:
+            logger.warning(f"  Google Drive large-file warning page — skipped: {file_url}")
             return None
 
         # Try to get filename from Content-Disposition header
@@ -290,8 +308,9 @@ def download_file(page, file_url: str, files_dir: Path, logger: logging.Logger) 
             name_hash = hashlib.md5(file_url.encode()).hexdigest()[:6]
             filepath = files_dir / f"{stem}_{name_hash}{suffix}"
 
-        filepath.write_bytes(response.body())
-        logger.info(f"  File saved: {filepath.name} ({len(response.body())} bytes)")
+        body = response.body()
+        filepath.write_bytes(body)
+        logger.info(f"  File saved: {filepath.name} ({len(body)} bytes)")
         return filepath.name
 
     except Exception as e:
@@ -533,6 +552,7 @@ def crawl(config: dict):
 
         # BFS crawl
         visited = set()
+        queued = {normalize_url(site_url, site_url)}
         queue = [(site_url, 0)]  # (url, depth)
         all_pages = []
         crawl_results = []
@@ -557,19 +577,31 @@ def crawl(config: dict):
                     logger.warning("Browser closed — aborting crawl.")
                     break
                 page.goto(current_url, wait_until="networkidle", timeout=30000)
+
+                # Detect session expiry (Google login redirect)
+                if "accounts.google.com" in page.url:
+                    logger.error("Session expired — Google login redirect detected. Aborting crawl.")
+                    crawl_results.append({"url": normalized, "status": "error", "error": "session expired"})
+                    break
+
                 page.wait_for_selector(selectors['content'], timeout=10000)
 
                 # Google Sites loads content lazily via JS.
-                page.wait_for_function(
-                    """() => {
-                        const container = document.querySelector("div[jsname='ZBtY8b']");
-                        if (!container) return false;
-                        const sections = container.querySelectorAll('section');
-                        if (sections.length === 0) return false;
-                        return container.innerText.trim().length > 50;
-                    }""",
-                    timeout=15000,
-                )
+                # Wait until the content container has any visible content.
+                try:
+                    page.wait_for_function(
+                        """() => {
+                            const container = document.querySelector("div[jsname='ZBtY8b']");
+                            if (!container) return false;
+                            const sections = container.querySelectorAll('section');
+                            // Accept pages with sections (even short ones) or any text
+                            return sections.length > 0 || container.innerText.trim().length > 0;
+                        }""",
+                        timeout=15000,
+                    )
+                except Exception:
+                    # Timeout on JS wait — continue anyway and extract whatever is available
+                    logger.warning(f"  JS content wait timed out — extracting available content")
             except Exception as e:
                 error_msg = str(e).split('\n')[0]
                 if "Target closed" in error_msg or "Browser closed" in error_msg:
@@ -599,6 +631,12 @@ def crawl(config: dict):
             else:
                 file_stem = url_to_filepath(normalized, site_url, flat=flat)
             filepath = md_dir / f"{file_stem}.md"
+            if filepath.exists():
+                counter = 2
+                while (md_dir / f"{file_stem}_{counter}.md").exists():
+                    counter += 1
+                filepath = md_dir / f"{file_stem}_{counter}.md"
+                logger.warning(f"  Filename collision — using {filepath.name}")
 
             # Convert to markdown
             markdown = html_to_markdown(
@@ -620,8 +658,10 @@ def crawl(config: dict):
             # Discover linked pages
             new_links = discover_pages(page, site_url, selectors, logger)
             for link in new_links:
-                if normalize_url(link, site_url) not in visited:
+                norm_link = normalize_url(link, site_url)
+                if norm_link not in visited and norm_link not in queued:
                     queue.append((link, depth + 1))
+                    queued.add(norm_link)
 
             time.sleep(config['request_delay'])
 

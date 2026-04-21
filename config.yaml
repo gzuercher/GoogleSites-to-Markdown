@@ -29,9 +29,8 @@ login_wait_timeout: 300
 # Delay between page requests in seconds (be gentle)
 request_delay: 1.5
 
-# Browser settings
+# Browser settings (always non-headless — manual login requires visible browser)
 browser:
-  headless: false  # Must be false for manual login
   slow_mo: 100     # Milliseconds between actions (helps stability)
 
 # Content selectors (CSS selectors for Google Sites content areas)
@@ -39,8 +38,6 @@ browser:
 selectors:
   # Main content area (contains all <section> elements with page content)
   content: "div[jsname='ZBtY8b']"
-  # Navigation/page list
-  navigation: "nav[aria-label]"
   # Page title
   title: "h1"
 
